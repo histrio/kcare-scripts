@@ -92,8 +92,68 @@ class TestIsCompat:
 
     @patch.object(kc_compat, 'urlopen')
     def test_is_compat_404_error_returns_false(self, mock_urlopen):
-        mock_urlopen.side_effect = HTTPError(None, 404, 'Not Found', None, None)
+        mock_urlopen.side_effect = [
+            HTTPError(None, 404, 'Not Found', None, None),
+            HTTPError(None, 404, 'Not Found', None, None),
+            HTTPError(None, 404, 'Not Found', None, None),
+        ]
         assert kc_compat.is_compat('abcdef123456') == False
+        assert mock_urlopen.call_args_list == [
+            (('http://patches.kernelcare.com/abcdef123456/version',),),
+            (('http://patches.kernelcare.com/abcdef123456/latest.v2',),),
+            (('http://patches.kernelcare.com/abcdef123456/latest.v3',),),
+        ]
+
+    @patch.object(kc_compat, 'urlopen')
+    def test_is_compat_version_404_latest_v2_ok(self, mock_urlopen):
+        mock_urlopen.side_effect = [
+            HTTPError(None, 404, 'Not Found', None, None),
+            MagicMock(),
+        ]
+        assert kc_compat.is_compat('abcdef123456') == True
+        assert mock_urlopen.call_count == 2
+        assert mock_urlopen.call_args_list == [
+            (('http://patches.kernelcare.com/abcdef123456/version',),),
+            (('http://patches.kernelcare.com/abcdef123456/latest.v2',),),
+        ]
+
+    @patch.object(kc_compat, 'urlopen')
+    def test_is_compat_version_and_v2_404_latest_v3_ok(self, mock_urlopen):
+        mock_urlopen.side_effect = [
+            HTTPError(None, 404, 'Not Found', None, None),
+            HTTPError(None, 404, 'Not Found', None, None),
+            MagicMock(),
+        ]
+        assert kc_compat.is_compat('abcdef123456') == True
+        assert mock_urlopen.call_count == 3
+        assert mock_urlopen.call_args_list == [
+            (('http://patches.kernelcare.com/abcdef123456/version',),),
+            (('http://patches.kernelcare.com/abcdef123456/latest.v2',),),
+            (('http://patches.kernelcare.com/abcdef123456/latest.v3',),),
+        ]
+
+    @patch.object(kc_compat, 'urlopen')
+    def test_is_compat_version_404_latest_v2_500_raises(self, mock_urlopen):
+        mock_urlopen.side_effect = [
+            HTTPError(None, 404, 'Not Found', None, None),
+            HTTPError(None, 500, 'Server Error', None, None),
+        ]
+        with pytest.raises(HTTPError) as exc_info:
+            kc_compat.is_compat('abcdef123456')
+        assert exc_info.value.code == 500
+        assert mock_urlopen.call_count == 2
+
+    @patch.object(kc_compat, 'urlopen')
+    def test_is_compat_version_and_v2_404_latest_v3_500_raises(self, mock_urlopen):
+        mock_urlopen.side_effect = [
+            HTTPError(None, 404, 'Not Found', None, None),
+            HTTPError(None, 404, 'Not Found', None, None),
+            HTTPError(None, 500, 'Server Error', None, None),
+        ]
+        with pytest.raises(HTTPError) as exc_info:
+            kc_compat.is_compat('abcdef123456')
+        assert exc_info.value.code == 500
+        assert mock_urlopen.call_count == 3
 
     @patch.object(kc_compat, 'urlopen')
     def test_is_compat_500_error_raises(self, mock_urlopen):

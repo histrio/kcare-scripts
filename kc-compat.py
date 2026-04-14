@@ -91,17 +91,17 @@ def is_distro_supported(distro_name):
 
 
 def is_compat(kernel_hash):
-    url = 'http://patches.kernelcare.com/' + kernel_hash + '/version'
-    try:
-        urlopen(url)
-        return True
-    except HTTPError as e:
-        if e.code == 404:
-            return False
-        else:
+    base = 'http://patches.kernelcare.com/' + kernel_hash
+    for path in ('/version', '/latest.v2', '/latest.v3'):
+        try:
+            urlopen(base + path)
+            return True
+        except HTTPError as e:
+            if e.code != 404:
+                raise
+        except URLError:
             raise
-    except URLError:
-        raise
+    return False
 
 
 def myprint(silent, message):
